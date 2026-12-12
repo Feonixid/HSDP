@@ -1,0 +1,155 @@
+{
+ "centroid_pos": {
+  "n_failed": 196,
+  "n_control": 218,
+  "auc_mean_length_stratified": 0.7443078835812399,
+  "auc_max_failed_vs_control": 0.7246536229170567,
+  "auc_mean_failed_vs_control": 0.7454596517506085,
+  "tau_z_ctrl_q90": 1.2896958158538647,
+  "n_mc_labeled": 196,
+  "n_with_pit": 76,
+  "localizers": {
+   "div_threshold": {
+    "norm_err": 0.35833333333333334,
+    "hit_pm1": 0.7763157894736842,
+    "hit_exact": 0.34210526315789475
+   },
+   "div_argmax_increase": {
+    "norm_err": 0.33991228070175433,
+    "hit_pm1": 0.8552631578947368,
+    "hit_exact": 0.32894736842105265
+   },
+   "div_argmax": {
+    "norm_err": 0.32609649122807016,
+    "hit_pm1": 0.8421052631578947,
+    "hit_exact": 0.3815789473684211
+   },
+   "length_f0.5": {
+    "norm_err": 0.31688596491228066,
+    "hit_pm1": 0.7236842105263158,
+    "hit_exact": 0.32894736842105265
+   },
+   "length_ORACLE_f0.70": {
+    "norm_err": 0.27017543859649124,
+    "hit_pm1": 0.8947368421052632,
+    "hit_exact": 0.35526315789473684
+   },
+   "random": {
+    "norm_err": 0.43841008771929835,
+    "hit_pm1": 0.6703947368421053,
+    "hit_exact": 0.26710526315789473
+   }
+  },
+  "frac_thr_picks_first_step": 0.19736842105263158,
+  "step_level": {
+   "n_rollouts": 119,
+   "mean_rho": 0.14944726164419017,
+   "null_mean": 0.07647286916831056,
+   "null_sd": 0.04919586690754181,
+   "p_one_sided": 0.066,
+   "position_only_rho": 0.8775975580896869
+  }
+ },
+ "pairwise_pos": {
+  "n_failed": 196,
+  "n_control": 218,
+  "auc_mean_length_stratified": 0.7109033155745959,
+  "auc_max_failed_vs_control": 0.7066326530612245,
+  "auc_mean_failed_vs_control": 0.7154090994195843,
+  "tau_z_ctrl_q90": 1.36182673284895,
+  "n_mc_labeled": 196,
+  "n_with_pit": 76,
+  "localizers": {
+   "div_threshold": {
+    "norm_err": 0.34561403508771926,
+    "hit_pm1": 0.8157894736842105,
+    "hit_exact": 0.3026315789473684
+   },
+   "div_argmax_increase": {
+    "norm_err": 0.34649122807017546,
+    "hit_pm1": 0.8289473684210527,
+    "hit_exact": 0.3157894736842105
+   },
+   "div_argmax": {
+    "norm_err": 0.3458333333333333,
+    "hit_pm1": 0.8289473684210527,
+    "hit_exact": 0.34210526315789475
+   },
+   "length_f0.5": {
+    "norm_err": 0.31688596491228066,
+    "hit_pm1": 0.7236842105263158,
+    "hit_exact": 0.32894736842105265
+   },
+   "length_ORACLE_f0.70": {
+    "norm_err": 0.27017543859649124,
+    "hit_pm1": 0.8947368421052632,
+    "hit_exact": 0.35526315789473684
+   },
+   "random": {
+    "norm_err": 0.4228179824561404,
+    "hit_pm1": 0.694078947368421,
+    "hit_exact": 0.2796052631578948
+   }
+  },
+  "frac_thr_picks_first_step": 0.19736842105263158,
+  "step_level": {
+   "n_rollouts": 119,
+   "mean_rho": 0.14098138195493376,
+   "null_mean": 0.036638635837558144,
+   "null_sd": 0.049258442271428796,
+   "p_one_sided": 0.0185,
+   "position_only_rho": 0.8775975580896869
+  }
+ },
+ "nn": {
+  "n_failed": 196,
+  "n_control": 218,
+  "auc_mean_length_stratified": 0.6957168488310357,
+  "auc_max_failed_vs_control": 0.6984178992697997,
+  "auc_mean_failed_vs_control": 0.7000795731136491,
+  "tau_z_ctrl_q90": 1.3465823230328158,
+  "n_mc_labeled": 196,
+  "n_with_pit": 76,
+  "localizers": {
+   "div_threshold": {
+    "norm_err": 0.3243421052631579,
+    "hit_pm1": 0.8157894736842105,
+    "hit_exact": 0.3684210526315789
+   },
+   "div_argmax_increase": {
+    "norm_err": 0.35723684210526313,
+    "hit_pm1": 0.8157894736842105,
+    "hit_exact": 0.2894736842105263
+   },
+   "div_argmax": {
+    "norm_err": 0.33706140350877195,
+    "hit_pm1": 0.8157894736842105,
+    "hit_exact": 0.34210526315789475
+   },
+   "length_f0.5": {
+    "norm_err": 0.31688596491228066,
+    "hit_pm1": 0.7236842105263158,
+    "hit_exact": 0.32894736842105265
+   },
+   "length_ORACLE_f0.70": {
+    "norm_err": 0.27017543859649124,
+    "hit_pm1": 0.8947368421052632,
+    "hit_exact": 0.35526315789473684
+   },
+   "random": {
+    "norm_err": 0.4223684210526316,
+    "hit_pm1": 0.6980263157894737,
+    "hit_exact": 0.29605263157894735
+   }
+  },
+  "frac_thr_picks_first_step": 0.21052631578947367,
+  "step_level": {
+   "n_rollouts": 119,
+   "mean_rho": 0.14826871511551257,
+   "null_mean": 0.03452703708756836,
+   "null_sd": 0.050300051295381114,
+   "p_one_sided": 0.0105,
+   "position_only_rho": 0.8775975580896869
+  }
+ }
+}

@@ -1,0 +1,210 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage[square,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\setlist[itemize]{itemsep=2pt, topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{15pt}
+
+\title{\textbf{Does Hidden-State Divergence Locate the Reset Point?}\\[6pt]
+\large A Negative Result on Within-Group Divergence as a Localizer\\for Prefix-Reset Credit Assignment}
+\author{Laerti Shabani\\\small (Independent Researcher)}
+\date{December 12, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Credit assignment in reinforcement learning with verifiable rewards (RLVR) can be sharpened by resetting a failed rollout to an intermediate step and resampling its continuation, but the reset point has to come from somewhere: Monte Carlo search, the model's own verbal self-critique, or a random draw. Separately, \citet{shear} reported that, within a group of rollouts for one problem, the Wasserstein distance between hidden states of correct and incorrect rollouts rises where local reasoning quality drops, and used this signal to reweight advantages. We ask whether the same within-group divergence signal can serve as a free reset localizer. On Qwen3-1.7B and GSM8K (200 problems, 8 rollouts each, 196 labeled failed rollouts), we compare three cosine-based divergence statistics against Monte Carlo recoverability profiles and against fixed-position baselines. Failed rollouts diverge more from their successful siblings than successful rollouts do from each other (AUC 0.70--0.745, unchanged under length stratification). But divergence adds little to position as a predictor of where recoverability is lost: the step-level correlation is $+0.15$ against a permutation null of $+0.04$ to $+0.08$, and the variant we designated as primary does not reach significance ($p=0.066$). As a pit locator, divergence beats a random step but not a fixed position in the trace. We report the setup, a discarded first attempt, and the limits of this single-model pilot, and conclude that the method claim is not supported in this setting.
+\end{abstract}
+
+\section{Introduction}
+
+Group Relative Policy Optimization (GRPO) \citep{grpo} gives every token in a rollout the same advantage. A solution that is correct up to one bad step is therefore penalized as a whole, and the correct prefix is pushed down together with the faulty step. Two families of fixes have appeared. \emph{Reweighting} methods keep the sampled trajectories and rescale advantages per span. \emph{Reset} methods choose an intermediate state of a failed trajectory, resample several continuations from it, and train on the new suffixes only, which supplies counterfactual evidence about the decisions made after that point.
+
+Reset methods need a localizer. \citet{srpo} compare resetting at a random step with resetting at the step the model itself identifies as the first erroneous one. A third option is Monte Carlo estimation of recoverability at each prefix, which locates the failing step at additional inference cost \citep{probes}. Meanwhile, \citet{shear} observed that within a GRPO group the Wasserstein distance between span-level hidden states of correct and incorrect rollouts increases around regions where their local reasoning quality diverges, and used it to rescale token advantages. Their signal is computed from forward passes that GRPO already performs, but it is used only as a soft weight on the original trajectory.
+
+This suggests a natural question: can the first span at which a failed rollout's hidden states separate from those of its successful siblings serve as a free reset localizer? If it could, prefix-reset credit assignment would cost about as much as GRPO, with no Monte Carlo search and no reliance on the model's verbal account of its own error. A localizer is a stricter requirement than a reweighting signal, because it has to name a single place, and because any trend with position in the trace can masquerade as localization.
+
+We test this directly in a small pilot. We label failed rollouts with Monte Carlo recoverability profiles, compute three divergence statistics from hidden states, and ask (i) whether failed rollouts diverge from successful ones beyond what successful rollouts do among themselves, (ii) whether divergence tracks lost recoverability across steps beyond a permutation null that preserves position effects, and (iii) whether divergence points to the pit step better than a fixed position in the trace. The first holds, and the second and third do not hold clearly.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item We evaluate within-group hidden-state divergence as a reset localizer against Monte Carlo recoverability labels on Qwen3-1.7B and GSM8K, including a successful-versus-successful control, length stratification, and a position-preserving permutation test.
+\item We show that divergence separates failed from successful rollouts (AUC $0.70$--$0.745$) but adds little to position when predicting where recoverability is lost, and does not beat a fixed-position baseline at locating the pit.
+\item We document a discarded first attempt whose labels were dominated by sampling noise (Appendix~\ref{app:first}), and we state which analysis choices were made after seeing data.
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph{Hidden-state divergence for credit assignment.} \citet{shear} partition each rollout into overlapping spans of hidden states, compute for each span the minimum Sinkhorn-approximated Wasserstein distance to any span in the opposing (correct versus incorrect) set of the same group, and use the result to rescale token-level advantages (SHEAR). They report that continuation success declines while the distance rises along the reasoning chain (Spearman $\rho=-0.96$ for the aggregate trend), and that changes in the two quantities are negatively correlated within trajectories at positions where continuation success shifts ($\rho=-0.42$). Their position-binned analysis reports weaker correlations ($-0.055$ to $-0.225$). SHEAR does not reset or resample, and does not evaluate the signal as a localizer.
+
+\paragraph{Reset-based credit assignment.} \citet{srpo} propose Random-Reset Policy Optimization (RRPO), which draws the reset state uniformly over reasoning steps of a failed trajectory, and Self-Reset Policy Optimization (SRPO), which resets at the model's self-localized first erroneous step. Both resample suffixes from the reset state and apply the policy gradient to suffix tokens only. They find that localization quality drives the correction rate of the resulting suffix groups. Their localizer is verbal; hidden-state divergence is not used.
+
+\paragraph{Hidden-state probes for failure localization.} \citet{probes} separate failed traces into capability gaps, near misses, and ``pits'' (recoverable before a step and unrecoverable from it onward), using Monte Carlo rollouts, and test how much of this the hidden states of 4B and 8B reasoning models carry, comparing each probe with the strongest baseline that uses no hidden states. They report that pit steps occur late in the trace, so localization is compared with a length rule that predicts a late step. We adopt the same kind of baseline and the same notion of pit, but study an unsupervised, group-internal statistic rather than a trained probe.
+
+\paragraph{Positioning.} Based on a limited literature search, we did not find prior work that scores within-group hidden-state divergence as a reset localizer against Monte Carlo pit labels. We make no stronger claim.
+
+\section{Method}
+
+\subsection{Rollouts, groups and steps}
+
+We use Qwen3-1.7B \citep{qwen3} in non-thinking mode on 200 GSM8K test problems \citep{gsm8k} (shuffled with a fixed seed). For each problem we sample $G=8$ rollouts at temperature 0.8 (top-$p$ 0.95, at most 512 new tokens) and grade the final \verb|\boxed{}| answer. A group is \emph{mixed} if it contains both correct and incorrect rollouts. Each rollout is cut into steps at blank lines, and adjacent blocks are merged until each step has at least 250 characters, which gives 3--7 steps per rollout. 196 failed rollouts in mixed groups have at least three steps.
+
+\subsection{Divergence statistics}
+
+For each step we mean-pool the hidden states of its tokens at 60\% of model depth, subtract the global mean over all step vectors, and normalize to unit length. For a failed rollout $f$ and step $k$ we compute three cosine-based divergences from the successful rollouts $S$ of the same group:
+\begin{itemize}
+\item \texttt{centroid}: $1-\cos(h_f(k),\bar h_S(k))$, where $\bar h_S(k)$ is the centroid of the successful rollouts' steps at the same relative position (our primary variant);
+\item \texttt{pairwise}: the mean over $s\in S$ of $1-\cos(h_f(k),h_s(k'))$ at the same relative position;
+\item \texttt{nearest}: the mean over $s\in S$ of the minimum over steps of $s$ of $1-\cos$, which is closest in spirit to the minimum-over-opposing-spans rule of \citet{shear}.
+\end{itemize}
+Early steps look divergent even between two successful rollouts, so every profile is z-scored within five relative-position bins against a control: each successful rollout compared with the remaining successful rollouts of its group. The primary variant was designated after an interim look at the first 60 labeled rollouts and before the remaining 136 were scored; this was not a formal preregistration. These are not Wasserstein distances: they operate on mean-pooled step vectors, not on distributions of token states.
+
+\subsection{Recoverability labels}
+
+For every failed rollout and every prefix of $k=1,\dots,n-1$ steps we sample 8 continuations from the prefix and record the fraction that end correct, giving a success profile $p_k$. We set $p_0$ to the group pass rate and $p_n=0$. Because recoverability should not increase as more of a failed trace is kept, we smooth $p$ with a non-increasing isotonic fit. The \emph{pit} is the step $j$ with the largest single drop $p_j-p_{j+1}$, and a rollout has a clear pit if that drop is at least 0.4. 76 of the 196 rollouts qualify.
+
+\subsection{Tests}
+
+\paragraph{Test 1 (control).} AUC for separating failed rollouts from the successful-versus-successful control by mean calibrated divergence (and by maximum), plus an AUC averaged over three length strata.
+
+\paragraph{Test 2 (step level).} For each of the 119 labeled rollouts with at least four steps, we compute the Spearman correlation between calibrated divergence at step $k$ and low success after keeping steps $0..k$ ($-p_{k+1}$), and average over rollouts. The null shuffles divergence profiles among rollouts with the same number of steps (2000 permutations), so a generic position trend cannot produce a result. We also report the correlation between position alone and $-p_{k+1}$.
+
+\paragraph{Test 3 (localization).} On the 76 rollouts with a clear pit we score three divergence rules (first step above the 90th percentile of the control, largest increase, maximum) against a fixed midpoint, the best fixed fraction of the trace, and a random step. The best fixed fraction is selected on the same labels, which favors that baseline.
+
+\subsection{Compute}
+
+All runs used a single consumer GPU (RTX 5060 Ti, 16 GB) in bfloat16. Generation, feature extraction and Monte Carlo labeling were run in sequence from one script; no training was performed.
+
+\section{Results}
+
+\subsection{Failed rollouts diverge beyond path diversity}
+
+Table~\ref{tab:main} shows that failed rollouts sit further from their successful siblings than successful rollouts do from each other, with AUC between 0.70 and 0.745 across the three variants. Stratifying by trace length leaves the AUC essentially unchanged (0.744, 0.711, 0.696), so the difference is not a consequence of failed traces being longer.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Variant & AUC (mean) & AUC (length-strat.) & Step-level $\rho$ & Null mean $\pm$ sd & $p$ \\
+\midrule
+centroid (primary) & 0.745 & 0.744 & $+0.149$ & $+0.076 \pm 0.049$ & 0.066 \\
+pairwise           & 0.715 & 0.711 & $+0.141$ & $+0.037 \pm 0.049$ & 0.0185 \\
+nearest            & 0.700 & 0.696 & $+0.148$ & $+0.035 \pm 0.050$ & 0.0105 \\
+\bottomrule
+\end{tabular}
+\caption{Test 1 (AUC of failed rollouts against the successful-versus-successful control; 196 failed, 218 control profiles) and Test 2 (step-level correlation over 119 rollouts, one-sided permutation $p$).}
+\label{tab:main}
+\end{table}
+
+\subsection{Divergence adds little to position}
+
+Position in the trace predicts lost recoverability almost perfectly (mean Spearman $\rho=+0.878$ between step index and $-p_{k+1}$). Divergence adds only a little to this: the observed step-level correlation is about $+0.15$ against permutation nulls of $+0.04$ to $+0.08$ (Figure~\ref{fig:steplevel}). The primary variant gives $p=0.066$. With three variants, a Bonferroni threshold is $0.05/3\approx0.017$; only \texttt{nearest} passes, and it was not the variant we designated in advance. The effect, where present, is small.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_steplevel.pdf}
+\caption{Step-level correlation between calibrated divergence and lost recoverability (observed) against profiles shuffled among rollouts with the same number of steps (mean $\pm$ 1 sd), 119 rollouts.}
+\label{fig:steplevel}
+\end{figure}
+
+\subsection{Localization: better than random, not better than a fixed position}
+
+Table~\ref{tab:loc} and Figure~\ref{fig:loc} compare the localizers on the 76 rollouts with a clear pit. All divergence rules beat a random step (normalized error 0.33--0.36 against 0.44) but none beats the untuned midpoint on error (0.32), and none matches the best fixed fraction of the trace (0.70, error 0.27, hit within one step 0.895), which is tuned on these labels and so is optimistic. The other two variants behave similarly (hit within one step 0.82--0.83 for the divergence rules). With only 3--7 steps per rollout, a window of $\pm1$ step covers half of the trace or more, which is why random already reaches 0.67; normalized error and the step-level test are the more informative numbers.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Localizer & Normalized error & Hit within $\pm1$ & Exact \\
+\midrule
+Divergence, first step above threshold & 0.358 & 0.776 & 0.342 \\
+Divergence, largest increase           & 0.340 & 0.855 & 0.329 \\
+Divergence, maximum                    & 0.326 & 0.842 & 0.382 \\
+Fixed midpoint                         & 0.317 & 0.724 & 0.329 \\
+Best fixed fraction (0.70, tuned here) & 0.270 & 0.895 & 0.355 \\
+Random step                            & 0.438 & 0.670 & 0.267 \\
+\bottomrule
+\end{tabular}
+\caption{Localization against the smoothed pit label, \texttt{centroid} variant, 76 rollouts with a clear pit. Normalized error is the distance to the pit as a fraction of trace length.}
+\label{tab:loc}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_localization.pdf}
+\caption{Localization error (left, lower is better) and hit rate within one step (right, higher is better) for the \texttt{centroid} variant. Green: divergence rules; grey: fixed positions; red: random.}
+\label{fig:loc}
+\end{figure}
+
+\subsection{Where the simple story breaks}
+
+The hypothesis predicted that divergence would peak at the pit. It does not do so more often than a fixed position would. The threshold rule picks the first step in 20\% of rollouts, which shows the calibration against the control removes the worst early-step artifact but not the underlying difficulty. In the first labeling attempt (4 samples per prefix), 5.4\% of adjacent prefix transitions (130 of 2421) showed an upward jump in success of at least 0.5, which should be rare if recoverability only decreases. This is the noise floor of a few-sample estimate, and it bounds how sharply any localizer can be scored; 8 samples lower it but do not remove it.
+
+\section{Discussion}
+
+The weaker claim holds: hidden-state divergence flags that a trace has gone wrong. This is unsurprising given that errors are known to be readable from hidden states, and it is not what a reset method needs. The stronger claim, that the first divergent span marks where recoverability is lost, is not supported here. The result should be read next to two earlier reports. First, the strong aggregate correlation reported for SHEAR is computed along prefix depth, where both success and distance trend monotonically with position; our own position-only correlation is $+0.88$, and the correlation SHEAR reports after binning by position is much weaker. The residual we find after removing position ($+0.15$ against a null of $+0.04$ to $+0.08$) is of a similar order, although the two quantities are not the same and we cannot reproduce their computation. Second, the pit-localization study of \citet{probes} compares against a length rule because pit steps occur late in the trace; our best fixed fraction of 0.70 is consistent with that, and the baseline is hard to beat.
+
+None of this speaks to whether divergence is useful as a soft weight. A reweighting method needs a signal that correlates with local quality in expectation, not a single index that is exactly right. Our pilot does not test training, so we make no claim about SHEAR's reported gains.
+
+\paragraph{Limitations.} This is one model, one dataset and one run of 200 problems, with 196 labeled rollouts and 76 clear pits; hit rates carry about $\pm0.05$ of sampling error. We used cosine distance on mean-pooled step vectors at one layer, not a Wasserstein distance on token distributions, and \citet{shear} report that a mean-based cosine signal underperformed distribution-aware metrics when used for training, so our statistics may be weaker than theirs. Step length (250 characters), the isotonic smoothing, and the 0.4 pit threshold were chosen after seeing noise in the first labeling attempt (Appendix~\ref{app:first}). The best-fixed-position baseline is selected on the same labels. We did not compare with verbal self-localization or full Monte Carlo reset, and we ran no training. The primary variant was designated during the project, not preregistered. A replication on fresh problems with the variant and the baseline fraction fixed in advance would settle whether the borderline step-level result is real.
+
+\section{Conclusion}
+
+We tested whether within-group hidden-state divergence can replace Monte Carlo search or verbal self-critique as a reset localizer. Failed rollouts do diverge more from successful ones than successful rollouts do from each other, but divergence adds little to position when predicting where recoverability is lost, and it does not locate the pit better than a fixed position in the trace. Based on a limited literature search, we did not find this comparison reported before. In this setting the method claim is not supported.
+
+\section*{Code and Data Availability}
+
+Code (generation, feature extraction, Monte Carlo labeling, analysis, and a synthetic selftest that recovers a planted pit) and the result files behind every table and figure are available at \texttt{[repository URL]}. The script \texttt{pilot.py}, run with \texttt{--min\_step\_chars 250 --mc\_samples 8}, reproduces all numbers in this paper.
+
+\appendix
+
+\section{Why the First Labeling Attempt Was Discarded}
+\label{app:first}
+
+An earlier version split rollouts at blank lines only, without merging (median 21 steps per failed rollout, 100 of 120 with at least 15 steps), and used 4 samples per prefix. Taking the largest single drop of the raw success profile as the pit gave 115 of 120 rollouts a ``clear'' pit (drop at least 0.25), with 54\% of pits in the first fifth of the trace and a median pit position of 0.20 of the trace. A drop of 0.25 is within the sampling noise of a 4-sample rate, so the argmax mostly selected noise, and it did so early. Under that labeling, a fixed fraction of 0.15 of the trace reached 0.46 hit-within-one-step, an artifact of the biased labels, and the divergence localizers (0.10--0.22) looked no better than random (0.12--0.19). Smoothing the same profiles to be non-increasing moved the median pit position to 0.43 (drop threshold 0.25) and to 0.62 (threshold 0.40), and reduced the number of clear pits to 90 and 47 of 120. We therefore replaced the labeling with coarser steps, 8 samples per prefix, and isotonic smoothing, and discarded the first run. The analysis choices that follow from this episode are listed among the limitations.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{9}
+
+\bibitem[Chen et al.(2026)]{shear}
+Chen, X., He, W., Fan, H., Niu, W., Sun, Z., Wang, X., Gao, J., Hao, J., He, R., and Yu, W.
+\newblock Hidden states know where reasoning diverges: Credit assignment via span-level Wasserstein distance.
+\newblock \emph{arXiv preprint arXiv:2604.23318}, 2026.
+
+\bibitem[Cobbe et al.(2021)]{gsm8k}
+Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H., Kaiser, L., Plappert, M., Tworek, J., Hilton, J., Nakano, R., Hesse, C., and Schulman, J.
+\newblock Training verifiers to solve math word problems.
+\newblock \emph{arXiv preprint arXiv:2110.14168}, 2021.
+
+\bibitem[Anon.(2026)]{probes}
+Anon.
+\newblock Effectiveness of hidden-state probes for localizing reasoning failures.
+\newblock \emph{arXiv preprint arXiv:2610.22046}, 2026.
+
+\bibitem[Samanta et al.(2026)]{srpo}
+Samanta, A., et al.
+\newblock Credit assignment with resets in language model reasoning.
+\newblock \emph{arXiv preprint arXiv:2605.25507}, 2026.
+
+\bibitem[Shao et al.(2024)]{grpo}
+Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y. K., Wu, Y., and Guo, D.
+\newblock DeepSeekMath: Pushing the limits of mathematical reasoning in open language models.
+\newblock \emph{arXiv preprint arXiv:2402.03300}, 2024.
+
+\bibitem[Yang et al.(2025)]{qwen3}
+Yang, A., et al.
+\newblock Qwen3 technical report.
+\newblock \emph{arXiv preprint arXiv:2505.09388}, 2025.
+
+\end{thebibliography}
+
+\end{document}
