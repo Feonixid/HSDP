@@ -48,4 +48,4 @@ Analysis code was written with help from Claude.
 
 ## License
 
-MIT
+MIT license.
