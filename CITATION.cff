@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+- family-names: "Shabani"
+  given-names: "Laerti"
+  orcid: "https://orcid.org/0009-0004-7588-9032"
+title: "HSDP"
+version: 1.0.0
+software-doi: 10.5281/zenodo.25166902
+doi: 10.5281/zenodo.25796672
+date-released: 2026-12-12
+url: "https://github.com/Feonixid/HSDP"  
